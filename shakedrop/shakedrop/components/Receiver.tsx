@@ -23,6 +23,7 @@ export default function Receiver() {
   const [ready, setReady] = useState(true);
   const rx = useRef<ReturnType<typeof createReceiver> | null>(null);
   const busy = useRef(false);
+  const link = useRef<ReturnType<typeof connect> | null>(null);
   const [channel, setChannel] = useState<RTCDataChannel | null>(null);
 
   const drop = () => { busy.current = false; setAsk(false); setItems((l) => l.filter((i) => i.done)); };
@@ -40,14 +41,14 @@ export default function Receiver() {
   };
 
   useEffect(() => { if (canPick()) folder(false).then((d) => setReady(!!d)); }, []);
-  useEffect(() => onWake(() => { if (!busy.current) setRun((n) => n + 1); }), []);
+  useEffect(() => onWake(() => { if (!busy.current) link.current?.check(); }), []);
   useEffect(() => {
     let retry = 0;
     const trusted = () => !!localStorage.getItem("sd-trust");
-    const lost = () => { setChannel(null); rx.current?.close(); drop(); setMood("search"); setNote("Reconnecting to your phone."); clearTimeout(retry); retry = window.setTimeout(() => setRun((n) => n + 1), 2000); };
+    const lost = (r?: string) => { if (r === "taken") { setChannel(null); rx.current?.close(); drop(); setMood("idle"); setNote("ShakeDrop is open in another tab. Use that tab, or refresh this one."); return; } setChannel(null); rx.current?.close(); drop(); setMood("search"); setNote("Reconnecting to your phone."); clearTimeout(retry); retry = window.setTimeout(() => setRun((n) => n + 1), 2000); };
     drop(); setMood("search");
     setNote(trusted() ? "Waiting for your phone." : "Scan once with your phone’s camera.");
-    const close = connect(null, {
+    const close = (link.current = connect(null, {
       room: async (t) => { localStorage.setItem("sd-host", t); setQr(trusted() ? "" : await QRCode.toDataURL(`${location.origin}/#t=${t}`, { width: 440, margin: 2 })); },
       fail: lost,
       channel: (dc) => {
@@ -73,7 +74,7 @@ export default function Receiver() {
           rx.current?.handle(e.data);
         };
       },
-    }, localStorage.getItem("sd-host") ?? undefined);
+    }, localStorage.getItem("sd-host") ?? undefined));
     return () => { clearTimeout(retry); close(); };
   }, [run]);
 
@@ -94,7 +95,9 @@ export default function Receiver() {
           </div>
         ))}
       </div>
-      {channel && !ask && typeof localStorage !== "undefined" && localStorage.getItem("sd-trust") && <HandSend dc={channel} />}
+      {channel && !ask && typeof localStorage !== "undefined" && localStorage.getItem("sd-trust")
+        ? <HandSend dc={channel} />
+        : <aside className="handsend"><button disabled>Send to phone</button><p>{channel ? "Flick one file to this laptop and tap Trust and save first." : "Connect your phone first."}</p></aside>}
       <div className="hud">
         <p role="status">{note}</p>
         {ask && <><p>Trust this phone? Future files will save without asking.</p>

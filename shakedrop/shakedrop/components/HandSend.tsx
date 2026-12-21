@@ -31,19 +31,31 @@ export default function HandSend({ dc }: { dc: RTCDataChannel }) {
     }
   }, setNote);
 
+  const begin = (id: string, f: File) => {
+    clearTimeout(timer.current); say({ type: "HANDOFF_CONFIRMED", id });
+    setStage("sending"); setPct(0); whoosh();
+    tx.current = createSender(dc, [f], {
+      progress: (d, t) => setPct(t ? (d / t) * 100 : 100),
+      done: () => { tx.current = null; setStage("done"); setNote("Delivered and verified"); play("done"); },
+      fail: (r) => { tx.current = null; setStage("ready"); setNote(r); },
+    });
+    tx.current.start();
+  };
+  const sendNow = () => {
+    if (!file) return;
+    unlock();
+    const id = session.current.id || crypto.randomUUID();
+    session.current.end();
+    say({ type: "GRAB_STARTED", id, direct: true });
+    begin(id, file);
+  };
+
   useEffect(() => {
     const on = (e: MessageEvent) => {
       tx.current?.handle(e.data);
       const m = parseSignal(e.data);
       if (m?.type !== "DROP_DETECTED" || !file || !session.current.take(m.id)) return;
-      clearTimeout(timer.current); say({ type: "HANDOFF_CONFIRMED", id: m.id });
-      setStage("sending"); setPct(0); whoosh();
-      tx.current = createSender(dc, [file], {
-        progress: (d, t) => setPct(t ? (d / t) * 100 : 100),
-        done: () => { tx.current = null; setStage("done"); setNote("Delivered and verified"); play("done"); },
-        fail: (r) => { tx.current = null; setStage("ready"); setNote(r); },
-      });
-      tx.current.start();
+      begin(m.id, file);
     };
     dc.addEventListener("message", on);
     return () => dc.removeEventListener("message", on);
@@ -52,12 +64,13 @@ export default function HandSend({ dc }: { dc: RTCDataChannel }) {
 
   return (
     <aside className="handsend">
-      <label className="pick quiet" onClick={unlock}>HandDrop a file
+      <label className="pick" onClick={unlock}>{file ? "Choose another file" : "Send to phone"}
         <input type="file" disabled={stage === "grabbed" || stage === "sending"} onChange={(e) => { setFile(e.target.files?.[0] ?? null); setStage("ready"); setNote("Show your open hand, then close it to grab."); e.target.value = ""; }} />
       </label>
       {file && stage !== "done" && <div ref={card} className={stage === "sending" ? "stack throw" : "stack"}><Card file={file} /></div>}
       {stage === "grabbed" && <h2>FILE GRABBED</h2>}
       <p role="status">{stage === "sending" ? `${Math.floor(pct)}%` : note}</p>
+      {file && (stage === "ready" || stage === "grabbed") && <button onClick={sendNow}>Send now</button>}
       {file && <button className="link" onClick={() => { tx.current?.cancel(); reset(); setFile(null); }}>Cancel</button>}
     </aside>
   );

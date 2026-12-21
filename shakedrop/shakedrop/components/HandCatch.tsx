@@ -32,7 +32,7 @@ export default function HandCatch({ dc }: { dc: RTCDataChannel }) {
       const m = parseSignal(e.data);
       if (!m) return;
       if (m.type === "GRAB_STARTED") {
-        session.current.start(m.id); sent.current = false; drop.current = createGesture("fist", "open", dropZone);
+        session.current.start(m.id); sent.current = !!m.direct; drop.current = createGesture("fist", "open", dropZone);
         setStage("waiting"); setGot(null); setNote("Waiting for your drop..."); play("land"); navigator.vibrate?.(60);
         clearTimeout(timer.current); timer.current = window.setTimeout(() => end("Handoff expired."), TTL);
       } else if (m.type === "GRAB_CANCELLED" && m.id === session.current.id) end("Handoff cancelled.");
@@ -60,7 +60,7 @@ export default function HandCatch({ dc }: { dc: RTCDataChannel }) {
     return () => { dc.removeEventListener("message", message); document.removeEventListener("visibilitychange", hidden); rx.current?.close(); clearTimeout(timer.current); };
   }, [dc]);
 
-  if (!on) return <button className="quiet" onClick={() => { unlock(); setOn(true); }}>Turn on HandDrop</button>;
+  if (!on && stage === "idle") return <button className="quiet" onClick={() => { unlock(); setOn(true); }}>Turn on HandDrop</button>;
   return (
     <section className={stage === "idle" ? "catch" : "catch open"}>
       {stage === "idle" ? <p>HandDrop is on. {note}</p> : <>

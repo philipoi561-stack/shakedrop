@@ -23,13 +23,13 @@ export function attachSignalling(server, fallback) {
         token = /^[\w-]{22}$/.test(m.token) ? m.token : randomBytes(16).toString("base64url");
         const old = rooms.get(token);
         send(old?.sender, { type: "left" }); // or the phone waits forever
-        old?.receiver.close();
+        old?.receiver.close(4001);
         rooms.set(token, { receiver: ws });
         send(ws, { type: "created", token });
       } else if (m?.type === "join" && !role) {
         const room = rooms.get(m.token);
         if (!room) return send(ws, { type: "error", reason: "offline" });
-        role = "sender"; token = m.token; room.sender?.close(); room.sender = ws;
+        role = "sender"; token = m.token; room.sender?.close(4001); room.sender = ws;
         send(room.receiver, { type: "peer" });
         send(ws, { type: "joined" });
       } else if (m?.type === "signal" && role) {

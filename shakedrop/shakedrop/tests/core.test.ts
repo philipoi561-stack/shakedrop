@@ -84,5 +84,6 @@ test("a returning laptop tells the waiting phone to retry", async () => {
   await open({ type: "join", token });
   await open({ type: "create", token });
   assert.ok(seen.includes("left"));
+  assert.equal(wss.clients.size, 2, "the replaced laptop tab is closed");
   wss.clients.forEach((c) => c.terminate()); server.close();
 });

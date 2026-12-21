@@ -16,24 +16,29 @@ export default function Sender({ token }: { token: string }) {
   const [mood, setMood] = useState<Mood>("search");
   const [note, setNote] = useState("Finding your laptop.");
   const [pct, setPct] = useState(0);
+  const [askMotion, setAskMotion] = useState(false);
+  useEffect(() => setAskMotion(typeof DeviceMotionEvent !== "undefined" && "requestPermission" in DeviceMotionEvent), []);
   const [flying, setFlying] = useState<File[] | null>(null);
   const touch = useRef([0, 0]), thumbs = useRef(new WeakMap<File, string>());
   const dc = useRef<RTCDataChannel | null>(null), tx = useRef<ReturnType<typeof createSender> | null>(null);
+  const link = useRef<ReturnType<typeof connect> | null>(null);
   const stop = useRef<(() => void) | null>(null), send = useRef(() => {});
 
   useEffect(() => {
     let retry = 0;
-    const close = connect(token, {
+    const close = (link.current = connect(token, {
       channel: (c) => { dc.current = c; setLinked(true); setMood("found"); setNote("Connected to your laptop."); play("link"); c.onmessage = (e) => tx.current?.handle(e.data); },
       fail: (r) => {
-        tx.current?.cancel(); tx.current = null; dc.current = null; setLinked(false); setMood("search"); setNote(r);
+        tx.current?.cancel(); tx.current = null; dc.current = null; setLinked(false); setMood("search");
+        if (r === "taken") return setNote("ShakeDrop is open in another tab. Use that tab, or refresh this one.");
+        setNote(r);
         clearTimeout(retry); retry = window.setTimeout(() => setRun((n) => n + 1), 2000);
       },
-    });
+    }));
     return () => { clearTimeout(retry); close(); };
   }, [token, run]);
   useEffect(() => () => stop.current?.(), []);
-  useEffect(() => onWake(() => { if (!tx.current) { dc.current = null; setLinked(false); setMood("search"); setNote("Reconnecting to your laptop."); setRun((n) => n + 1); } }), []);
+  useEffect(() => onWake(() => { if (!tx.current) link.current?.check(); }), []);
 
   send.current = () => {
     if (!dc.current || !files.length || tx.current) return;
@@ -75,9 +80,10 @@ export default function Sender({ token }: { token: string }) {
         </div>}
       </div>
       <p role="status">{linked && files.length > 0 && !busy && mood !== "done" ? "Flick or swipe up to send. Swipe right to remove." : note}</p>
-      {!busy && <label className="pick" onClick={arm}>{files.length ? `Add more (${files.length} selected)` : "Choose files"}
+      {!busy && <label className="pick" onClick={() => { if (askMotion) unlock(); else void arm(); }}>{files.length ? `Add more (${files.length} selected)` : "Choose files"}
         <input type="file" multiple onChange={(e) => { const added = Array.from(e.target.files ?? []); added.forEach((f) => thumbnail(f).then((t) => t && thumbs.current.set(f, t))); setFiles((l) => [...l, ...added]); setMood(linked ? "found" : "search"); e.target.value = ""; }} />
       </label>}
+      {askMotion && !busy && <button className="link" onClick={() => { void arm().then(() => { if (stop.current) setAskMotion(false); else setNote("Motion access is off. Swipe up to send."); }); }}>Turn on flick</button>}
       {busy && <button className="link" onClick={() => tx.current?.cancel()}>Cancel</button>}
       {linked && dc.current && <HandCatch dc={dc.current} />}
       <div className="row">

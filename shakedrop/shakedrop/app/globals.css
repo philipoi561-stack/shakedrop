@@ -60,3 +60,19 @@ h2{margin:0;letter-spacing:.08em;text-shadow:0 0 24px #42e8ff}
 .catch.open{position:fixed;inset:0;z-index:20;background:#080a10f5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1rem;padding:1.5rem}
 .well{width:11rem;height:11rem;border-radius:50%;display:grid;place-items:center;font-size:2.5rem;background:radial-gradient(#42e8ffcc,#9666ff66 45%,#0000 70%);transition:.2s;animation:float 2s ease-in-out infinite}
 .emerge{max-width:100%;max-height:50vh;border-radius:1.5rem;animation:land 1s both}a.pick{text-decoration:none}
+.pick{position:relative;z-index:5;display:inline-block}
+.pick input{inset:0;width:100%;height:100%;font-size:0;cursor:pointer}
+.stack::after,.orb{pointer-events:none}
+.scan{width:100%;aspect-ratio:1;object-fit:cover;border-radius:1.5rem;box-shadow:0 0 50px #527bff99}
+.logo{display:block;width:min(17rem,70vw);aspect-ratio:1200/153;background:linear-gradient(100deg,#42e8ff,#fff 30%,#527bff 55%,#9666ff 75%,#ec79d9);background-size:200% 100%;mask:url(/logo.png) center/contain no-repeat;-webkit-mask:url(/logo.png) center/contain no-repeat;animation:shine 6s ease-in-out infinite alternate}
+h1{filter:drop-shadow(0 0 14px #527bff99)}
+.intro{position:fixed;inset:0;z-index:50;border-radius:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2rem;padding:2rem;color:#fff;font-weight:400;overflow:hidden;background:radial-gradient(circle,#1a2250,#080a10 65%);animation:leave .6s 3.2s forwards}
+.intro .logo{width:min(46rem,88vw);animation:reveal 1.4s cubic-bezier(.2,.8,.2,1) both,shine 3.8s linear}
+.intro span:nth-child(2){max-width:28rem;animation:up .8s 1s both}.intro small{animation:up .8s 1.6s both}
+.intro::before{content:"";position:absolute;left:0;right:0;top:50%;height:2px;background:#42e8ff;box-shadow:0 0 40px 10px #527bff;animation:beam 1.1s ease-out forwards}
+@keyframes shine{to{background-position:100% 0}}
+@keyframes reveal{from{opacity:0;transform:scale(1.35);filter:blur(24px);clip-path:inset(0 50%)}to{clip-path:inset(0)}}
+@keyframes up{from{opacity:0;transform:translateY(1rem)}}
+@keyframes beam{from{transform:scaleX(0)}60%{opacity:1}to{opacity:0;transform:scaleX(1)}}
+@keyframes leave{to{opacity:0;transform:scale(1.08);filter:blur(10px)}}
+@media(prefers-reduced-motion:reduce){.intro,.intro *,.intro::before,.logo{animation:none!important}.intro::before{display:none}}
