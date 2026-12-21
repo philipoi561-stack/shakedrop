@@ -5,6 +5,7 @@ import { createGesture, dropZone } from "@/lib/hand";
 import { createSession, parseSignal, TTL } from "@/lib/handoff";
 import { createReceiver } from "@/lib/transfer";
 import { play, unlock } from "@/lib/sound";
+import { diskSink } from "@/lib/disk";
 
 type Got = { name: string; url: string; image: boolean };
 export default function HandCatch({ dc }: { dc: RTCDataChannel }) {
@@ -44,14 +45,7 @@ export default function HandCatch({ dc }: { dc: RTCDataChannel }) {
       } else if (m.type === "GRAB_CANCELLED" && m.id === session.current.id) end("Handoff cancelled.");
       else if (m.type === "HANDOFF_CONFIRMED" && sent.current && session.current.take(m.id)) {
         clearTimeout(timer.current); setStage("receiving"); setPct(0); setNote("RECEIVING FILE");
-        rx.current = createReceiver((s) => dc.readyState === "open" && dc.send(s), async (meta) => {
-          const parts: ArrayBuffer[] = [];
-          return {
-            write: async (b) => { parts.push(b); },
-            abort: async () => { parts.length = 0; },
-            close: async () => URL.createObjectURL(new Blob(parts, { type: meta.type })),
-          };
-        }, {
+        rx.current = createReceiver((s) => dc.readyState === "open" && dc.send(s), (meta) => diskSink(meta, (file) => URL.createObjectURL(file)), {
           offer: () => rx.current!.accept(),
           progress: (d, t) => setPct(t ? (d / t) * 100 : 100),
           file: (f, url) => setGot({ name: f.name, url: url!, image: /^image\/(png|jpe?g|gif|webp)$/.test(f.type) }),
@@ -73,7 +67,7 @@ export default function HandCatch({ dc }: { dc: RTCDataChannel }) {
       {stage === "idle" ? <p>HandDrop is on. {note}</p> : <>
         <h2>INCOMING HANDDROP</h2>
         {!on && stage === "waiting" && <button onClick={() => { unlock(); setOn(true); }}>Turn on camera to catch it</button>}
-        {stage !== "done" && <div className={`well ${stage}`} style={{ scale: String(1 + near * 0.6), opacity: stage === "receiving" ? 0.4 + pct / 170 : 1 }}>{stage === "receiving" ? `${Math.floor(pct)}%` : ""}</div>}
+        {stage !== "done" && <div className={`well ${stage}`} style={{ scale: String(1 + near * 0.6), opacity: stage === "receiving" ? 0.4 + pct / 170 : 1 }}>{stage === "receiving" ? pct < 100 ? `${Math.floor(pct)}%` : "Saving" : ""}</div>}
         <p role="status">{note}</p>
         {stage === "waiting" && <p>{!on ? "" : eye.ready ? "Hold your fist about 30 cm from the front camera, then open it." : "Starting camera..."}</p>}
         {stage === "done" && got && <>

@@ -29,7 +29,7 @@ export default function Sender({ token }: { token: string }) {
     const close = (link.current = connect(token, {
       channel: (c) => { dc.current = c; setLinked(true); setMood("found"); setNote("Connected to your laptop."); play("link"); c.onmessage = (e) => tx.current?.handle(e.data); },
       fail: (r) => {
-        tx.current?.cancel(); tx.current = null; dc.current = null; setLinked(false); setMood("search");
+        tx.current?.interrupt(); tx.current = null; dc.current = null; setLinked(false); setMood("search");
         if (r === "taken") return setNote("ShakeDrop is open in another tab. Use that tab, or refresh this one.");
         setNote(r);
         clearTimeout(retry); retry = window.setTimeout(() => setRun((n) => n + 1), 2000);
@@ -51,7 +51,7 @@ export default function Sender({ token }: { token: string }) {
         if (s > 1 && d) setNote(`${(d / s / 1e6).toFixed(1)} MB/s, about ${Math.ceil(((t - d) * s) / d)}s left`);
       },
       done: () => { tx.current = null; setMood("done"); setNote("And just like that, it’s there."); setFiles([]); play("done"); navigator.vibrate?.(120); },
-      fail: (r) => { tx.current = null; setMood("found"); setNote(r); play("error"); },
+      fail: (r) => { tx.current = null; setFlying(null); setMood("found"); setNote(r); play("error"); },
     }, files.map((f) => thumbs.current.get(f)));
     tx.current.start();
   };

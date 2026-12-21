@@ -1,4 +1,5 @@
 import type { Meta, Sink } from "./transfer";
+import { diskSink, safeName } from "./disk";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const store = (mode: IDBTransactionMode, run: (s: IDBObjectStore) => IDBRequest) =>
   new Promise<any>((ok, no) => {
@@ -19,17 +20,15 @@ export async function folder(ask: boolean): Promise<any> {
   await store("readwrite", (s) => s.put(dir, "dir"));
   return dir;
 }
+const download = (file: File, meta: Meta) => {
+  const a = document.createElement("a"); a.href = URL.createObjectURL(file); a.download = file.name; a.click();
+  return preview(a.href, meta);
+};
 export async function openSink(meta: Meta): Promise<Sink> {
-  const name = meta.name.replace(/[\\/:*?"<>|\x00-\x1f]/g, "_").replace(/^\.+|[. ]+$/g, "") || "file";
+  const name = safeName(meta.name);
   const dir = await folder(false);
-  if (!dir) {
-    const parts: ArrayBuffer[] = [];
-    return {
-      write: async (b) => { parts.push(b); },
-      abort: async () => { parts.length = 0; },
-      close: async () => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(parts, { type: meta.type })); a.download = name; a.click(); return preview(a.href, meta); },
-    };
-  }
+  // No folder access: stream to private disk storage, then download.
+  if (!dir) return diskSink(meta, (file) => download(file, meta));
   const dot = name.lastIndexOf("."), stem = dot > 0 ? name.slice(0, dot) : name, ext = dot > 0 ? name.slice(dot) : "";
   let free = name;
   for (let i = 1; await dir.getFileHandle(free).then(() => true, () => false); i++) free = `${stem} (${i})${ext}`;

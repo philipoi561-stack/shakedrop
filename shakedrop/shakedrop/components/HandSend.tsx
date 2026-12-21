@@ -12,6 +12,7 @@ export default function HandSend({ dc }: { dc: RTCDataChannel }) {
   const [stage, setStage] = useState<"ready" | "grabbed" | "sending" | "done">("ready");
   const [note, setNote] = useState("");
   const [pct, setPct] = useState(0);
+  const [error, setError] = useState("");
   const [armed, setArmed] = useState(false);
   const sentAt = useRef(0);
   useEffect(() => { void warm().catch(() => {}); }, []);
@@ -36,11 +37,11 @@ export default function HandSend({ dc }: { dc: RTCDataChannel }) {
 
   const begin = (id: string, f: File) => {
     clearTimeout(timer.current); say({ type: "HANDOFF_CONFIRMED", id });
-    setStage("sending"); setPct(0); whoosh();
+    setStage("sending"); setPct(0); setError(""); whoosh();
     tx.current = createSender(dc, [f], {
       progress: (d, t) => setPct(t ? (d / t) * 100 : 100),
-      done: () => { tx.current = null; setStage("done"); setNote("Delivered and verified"); play("done"); },
-      fail: (r) => { tx.current = null; setStage("ready"); setNote(r); },
+      done: () => { tx.current = null; setStage("done"); setNote("Delivered and verified. Tap Save on the phone."); play("done"); },
+      fail: (r) => { tx.current = null; setStage("ready"); setNote(""); setError(r); },
     });
     tx.current.start();
   };
@@ -67,7 +68,7 @@ export default function HandSend({ dc }: { dc: RTCDataChannel }) {
     dc.addEventListener("message", on);
     return () => dc.removeEventListener("message", on);
   }, [dc, file]);
-  useEffect(() => () => { clearTimeout(timer.current); tx.current?.cancel(); }, []);
+  useEffect(() => () => { clearTimeout(timer.current); tx.current?.interrupt(); }, []);
 
   return (
     <aside className="handsend">
@@ -79,7 +80,8 @@ export default function HandSend({ dc }: { dc: RTCDataChannel }) {
       {stage === "grabbed" && <p>{armed ? "Phone ready. Drop it." : "Waiting for the phone camera."}</p>}
       {file && !eye.ready && stage === "ready" && <p>Starting camera...</p>}
       <pre className="debug">{eye.debug}</pre>
-      <p role="status">{stage === "sending" ? `${Math.floor(pct)}%` : note}</p>
+      <p role="status">{stage === "sending" ? pct < 100 ? `${Math.floor(pct)}%` : "Verifying and saving on the phone..." : note}</p>
+      {error && <p role="alert">{error}</p>}
       {file && (stage === "ready" || stage === "grabbed") && <button onClick={sendNow}>Send now</button>}
       {file && <button className="link" onClick={() => { tx.current?.cancel(); reset(); setFile(null); }}>Cancel</button>}
     </aside>
