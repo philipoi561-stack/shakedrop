@@ -54,3 +54,9 @@ h1{position:relative;z-index:3}
 @keyframes scan{from{top:5%;opacity:1}to{top:95%;opacity:0}}
 @keyframes grid{to{background-position:0 60px}}
 @media(prefers-reduced-motion:reduce){.holo,.holo::after,.holo.gone,.floor{animation:none}.holo::after{display:none}}
+.handsend{position:absolute;right:2vw;top:10vh;z-index:4;display:flex;flex-direction:column;align-items:center;gap:.8rem;width:15rem}
+.handsend .stack{transition:translate .15s linear}
+h2{margin:0;letter-spacing:.08em;text-shadow:0 0 24px #42e8ff}
+.catch.open{position:fixed;inset:0;z-index:20;background:#080a10f5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1rem;padding:1.5rem}
+.well{width:11rem;height:11rem;border-radius:50%;display:grid;place-items:center;font-size:2.5rem;background:radial-gradient(#42e8ffcc,#9666ff66 45%,#0000 70%);transition:.2s;animation:float 2s ease-in-out infinite}
+.emerge{max-width:100%;max-height:50vh;border-radius:1.5rem;animation:land 1s both}a.pick{text-decoration:none}

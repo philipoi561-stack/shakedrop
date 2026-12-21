@@ -1,0 +1,64 @@
+"use client";
+import { useEffect, useRef, useState } from "react";
+import Card from "./Card";
+import { useHand } from "@/lib/useHand";
+import { createGesture } from "@/lib/hand";
+import { createSession, parseSignal, TTL } from "@/lib/handoff";
+import { createSender } from "@/lib/transfer";
+import { play, unlock, whoosh } from "@/lib/sound";
+
+export default function HandSend({ dc }: { dc: RTCDataChannel }) {
+  const [file, setFile] = useState<File | null>(null);
+  const [stage, setStage] = useState<"ready" | "grabbed" | "sending" | "done">("ready");
+  const [note, setNote] = useState("");
+  const [pct, setPct] = useState(0);
+  const card = useRef<HTMLDivElement>(null), timer = useRef(0);
+  const session = useRef(createSession()), grab = useRef(createGesture("open", "fist"));
+  const tx = useRef<ReturnType<typeof createSender> | null>(null);
+  const say = (m: object) => dc.readyState === "open" && dc.send(JSON.stringify(m));
+  const reset = (msg = "") => {
+    clearTimeout(timer.current);
+    if (session.current.id) say({ type: "GRAB_CANCELLED", id: session.current.id });
+    session.current.end(); setStage("ready"); setNote(msg);
+  };
+
+  useHand(!!file && (stage === "ready" || stage === "grabbed"), (h) => {
+    if (h && stage === "grabbed" && card.current) card.current.style.translate = `${(0.5 - h.x) * 70}vw ${(h.y - 0.5) * 60}vh`;
+    if (stage === "ready" && grab.current(h)) {
+      const id = crypto.randomUUID();
+      session.current.start(id); say({ type: "GRAB_STARTED", id }); setStage("grabbed"); setNote("Ready for handoff"); play("link");
+      timer.current = window.setTimeout(() => reset("Handoff timed out. Grab it again."), TTL);
+    }
+  }, setNote);
+
+  useEffect(() => {
+    const on = (e: MessageEvent) => {
+      tx.current?.handle(e.data);
+      const m = parseSignal(e.data);
+      if (m?.type !== "DROP_DETECTED" || !file || !session.current.take(m.id)) return;
+      clearTimeout(timer.current); say({ type: "HANDOFF_CONFIRMED", id: m.id });
+      setStage("sending"); setPct(0); whoosh();
+      tx.current = createSender(dc, [file], {
+        progress: (d, t) => setPct(t ? (d / t) * 100 : 100),
+        done: () => { tx.current = null; setStage("done"); setNote("Delivered and verified"); play("done"); },
+        fail: (r) => { tx.current = null; setStage("ready"); setNote(r); },
+      });
+      tx.current.start();
+    };
+    dc.addEventListener("message", on);
+    return () => dc.removeEventListener("message", on);
+  }, [dc, file]);
+  useEffect(() => () => { clearTimeout(timer.current); tx.current?.cancel(); }, []);
+
+  return (
+    <aside className="handsend">
+      <label className="pick quiet" onClick={unlock}>HandDrop a file
+        <input type="file" disabled={stage === "grabbed" || stage === "sending"} onChange={(e) => { setFile(e.target.files?.[0] ?? null); setStage("ready"); setNote("Show your open hand, then close it to grab."); e.target.value = ""; }} />
+      </label>
+      {file && stage !== "done" && <div ref={card} className={stage === "sending" ? "stack throw" : "stack"}><Card file={file} /></div>}
+      {stage === "grabbed" && <h2>FILE GRABBED</h2>}
+      <p role="status">{stage === "sending" ? `${Math.floor(pct)}%` : note}</p>
+      {file && <button className="link" onClick={() => { tx.current?.cancel(); reset(); setFile(null); }}>Cancel</button>}
+    </aside>
+  );
+}

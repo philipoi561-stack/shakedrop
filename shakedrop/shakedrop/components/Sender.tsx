@@ -6,6 +6,7 @@ import { createSender } from "@/lib/transfer";
 import { watchFlick } from "@/lib/shake";
 import Card, { thumbnail } from "./Card";
 import { onWake } from "@/lib/wake";
+import HandCatch from "./HandCatch";
 import { play, unlock, whoosh } from "@/lib/sound";
 
 export default function Sender({ token }: { token: string }) {
@@ -78,6 +79,7 @@ export default function Sender({ token }: { token: string }) {
         <input type="file" multiple onChange={(e) => { const added = Array.from(e.target.files ?? []); added.forEach((f) => thumbnail(f).then((t) => t && thumbs.current.set(f, t))); setFiles((l) => [...l, ...added]); setMood(linked ? "found" : "search"); e.target.value = ""; }} />
       </label>}
       {busy && <button className="link" onClick={() => tx.current?.cancel()}>Cancel</button>}
+      {linked && dc.current && <HandCatch dc={dc.current} />}
       <div className="row">
         <button className="link" onClick={() => { if (localStorage.getItem("sd-mute")) localStorage.removeItem("sd-mute"); else localStorage.setItem("sd-mute", "1"); setNote(localStorage.getItem("sd-mute") ? "Sound off" : "Sound on"); }}>Sound on/off</button>
         <button className="link" onClick={() => { localStorage.removeItem("sd-phone"); location.reload(); }}>Forget laptop</button>

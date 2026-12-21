@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import QRCode from "qrcode";
 import Orb, { type Mood } from "./Orb";
+import HandSend from "./HandSend";
 import { connect } from "@/lib/peer";
 import { createReceiver, type Meta } from "@/lib/transfer";
 import { canPick, folder, openSink } from "@/lib/save";
@@ -22,6 +23,7 @@ export default function Receiver() {
   const [ready, setReady] = useState(true);
   const rx = useRef<ReturnType<typeof createReceiver> | null>(null);
   const busy = useRef(false);
+  const [channel, setChannel] = useState<RTCDataChannel | null>(null);
 
   const drop = () => { busy.current = false; setAsk(false); setItems((l) => l.filter((i) => i.done)); };
   const land = (url?: string) => {
@@ -42,14 +44,14 @@ export default function Receiver() {
   useEffect(() => {
     let retry = 0;
     const trusted = () => !!localStorage.getItem("sd-trust");
-    const lost = () => { rx.current?.close(); drop(); setMood("search"); setNote("Reconnecting to your phone."); clearTimeout(retry); retry = window.setTimeout(() => setRun((n) => n + 1), 2000); };
+    const lost = () => { setChannel(null); rx.current?.close(); drop(); setMood("search"); setNote("Reconnecting to your phone."); clearTimeout(retry); retry = window.setTimeout(() => setRun((n) => n + 1), 2000); };
     drop(); setMood("search");
     setNote(trusted() ? "Waiting for your phone." : "Scan once with your phone’s camera.");
     const close = connect(null, {
       room: async (t) => { localStorage.setItem("sd-host", t); setQr(trusted() ? "" : await QRCode.toDataURL(`${location.origin}/#t=${t}`, { width: 440, margin: 2 })); },
       fail: lost,
       channel: (dc) => {
-        setQr(""); setMood("found"); setNote("Phone connected."); play("link");
+        setChannel(dc); setQr(""); setMood("found"); setNote("Phone connected."); play("link");
         dc.onmessage = (e) => {
           if (typeof e.data === "string" && e.data.includes('"FILE_OFFER"')) {
             rx.current = createReceiver((s) => dc.readyState === "open" && dc.send(s), openSink, {
@@ -92,6 +94,7 @@ export default function Receiver() {
           </div>
         ))}
       </div>
+      {channel && !ask && typeof localStorage !== "undefined" && localStorage.getItem("sd-trust") && <HandSend dc={channel} />}
       <div className="hud">
         <p role="status">{note}</p>
         {ask && <><p>Trust this phone? Future files will save without asking.</p>
