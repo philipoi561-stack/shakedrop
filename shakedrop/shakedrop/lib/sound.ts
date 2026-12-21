@@ -1,6 +1,6 @@
 let ctx: AudioContext | null = null;
 export const unlock = () => { ctx ??= new AudioContext(); void ctx.resume(); };
-const notes = { link: [523, 784], land: [784, 1175], done: [1047, 1319, 1568, 2093], error: [330, 262] };
+const notes = { link: [523, 784], land: [784, 1175], grab: [196, 392, 587], done: [1047, 1319, 1568, 2093], error: [330, 262] };
 export function play(kind: keyof typeof notes) {
   if (!ctx || localStorage.getItem("sd-mute")) return;
   notes[kind].forEach((hz, i) => {

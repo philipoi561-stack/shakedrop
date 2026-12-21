@@ -1,11 +1,11 @@
-export type Signal = { type: "GRAB_STARTED" | "DROP_DETECTED" | "HANDOFF_CONFIRMED" | "GRAB_CANCELLED"; id: string; direct?: boolean };
+export type Signal = { type: "GRAB_STARTED" | "DROP_DETECTED" | "HANDOFF_CONFIRMED" | "GRAB_CANCELLED" | "RECEIVER_ARMED"; id: string; direct?: boolean };
 export const TTL = 30_000;
 
 export function parseSignal(data: unknown): Signal | null {
   if (typeof data !== "string") return null;
   try {
     const m = JSON.parse(data);
-    return /^(GRAB_STARTED|DROP_DETECTED|HANDOFF_CONFIRMED|GRAB_CANCELLED)$/.test(m.type) && typeof m.id === "string" ? m : null;
+    return /^(GRAB_STARTED|DROP_DETECTED|HANDOFF_CONFIRMED|GRAB_CANCELLED|RECEIVER_ARMED)$/.test(m.type) && typeof m.id === "string" ? m : null;
   } catch { return null; }
 }
 

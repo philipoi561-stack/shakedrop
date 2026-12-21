@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { useHand } from "@/lib/useHand";
+import { useHand, warm } from "@/lib/useHand";
 import { createGesture, dropZone } from "@/lib/hand";
 import { createSession, parseSignal, TTL } from "@/lib/handoff";
 import { createReceiver } from "@/lib/transfer";
@@ -18,13 +18,19 @@ export default function HandCatch({ dc }: { dc: RTCDataChannel }) {
   const rx = useRef<ReturnType<typeof createReceiver> | null>(null), timer = useRef(0), sent = useRef(false);
   const end = (msg: string) => { clearTimeout(timer.current); session.current.end(); setStage("idle"); setNote(msg); };
 
-  useHand(on && stage === "waiting", (h) => {
+  const eye = useHand(on && stage !== "done", (h) => {
+    if (!session.current.id || sent.current) return;
     setNear(h ? Math.min(1, h.size / 0.3) : 0);
-    if (drop.current(h) && !sent.current && session.current.id) {
+    if (drop.current(h)) {
+      navigator.vibrate?.(80);
       sent.current = true;
       dc.send(JSON.stringify({ type: "DROP_DETECTED", id: session.current.id }));
     }
   }, setNote);
+  const [id, setId] = useState("");
+  useEffect(() => {
+    if (id && eye.ready && stage === "waiting" && dc.readyState === "open") dc.send(JSON.stringify({ type: "RECEIVER_ARMED", id }));
+  }, [id, eye.ready]);
 
   useEffect(() => {
     const message = (e: MessageEvent) => {
@@ -32,7 +38,7 @@ export default function HandCatch({ dc }: { dc: RTCDataChannel }) {
       const m = parseSignal(e.data);
       if (!m) return;
       if (m.type === "GRAB_STARTED") {
-        session.current.start(m.id); sent.current = !!m.direct; drop.current = createGesture("fist", "open", dropZone);
+        session.current.start(m.id); setId(m.id); sent.current = !!m.direct; drop.current = createGesture("fist", "open", dropZone);
         setStage("waiting"); setGot(null); setNote("Waiting for your drop..."); play("land"); navigator.vibrate?.(60);
         clearTimeout(timer.current); timer.current = window.setTimeout(() => end("Handoff expired."), TTL);
       } else if (m.type === "GRAB_CANCELLED" && m.id === session.current.id) end("Handoff cancelled.");
@@ -60,20 +66,22 @@ export default function HandCatch({ dc }: { dc: RTCDataChannel }) {
     return () => { dc.removeEventListener("message", message); document.removeEventListener("visibilitychange", hidden); rx.current?.close(); clearTimeout(timer.current); };
   }, [dc]);
 
-  if (!on && stage === "idle") return <button className="quiet" onClick={() => { unlock(); setOn(true); }}>Turn on HandDrop</button>;
+  if (!on && stage === "idle") return <button className="quiet" onClick={() => { unlock(); void warm().catch(() => {}); setOn(true); }}>Turn on HandDrop</button>;
   return (
+    <><pre className="debug">{eye.debug}</pre>
     <section className={stage === "idle" ? "catch" : "catch open"}>
       {stage === "idle" ? <p>HandDrop is on. {note}</p> : <>
         <h2>INCOMING HANDDROP</h2>
-        {stage !== "done" && <div className="well" style={{ scale: String(1 + near * 0.6), opacity: stage === "receiving" ? 0.4 + pct / 170 : 1 }}>{stage === "receiving" ? `${Math.floor(pct)}%` : ""}</div>}
+        {!on && stage === "waiting" && <button onClick={() => { unlock(); setOn(true); }}>Turn on camera to catch it</button>}
+        {stage !== "done" && <div className={`well ${stage}`} style={{ scale: String(1 + near * 0.6), opacity: stage === "receiving" ? 0.4 + pct / 170 : 1 }}>{stage === "receiving" ? `${Math.floor(pct)}%` : ""}</div>}
         <p role="status">{note}</p>
-        {stage === "waiting" && <p>Bring your closed hand to the camera, then open it.</p>}
+        {stage === "waiting" && <p>{!on ? "" : eye.ready ? "Hold your fist about 30 cm from the front camera, then open it." : "Starting camera..."}</p>}
         {stage === "done" && got && <>
           {got.image && <img className="emerge" src={got.url} alt="Received file" />}
           <a className="pick" href={got.url} download={got.name}>Save</a>
           <button className="link" onClick={() => end("")}>Close</button>
         </>}
       </>}
-    </section>
+    </section></>
   );
 }

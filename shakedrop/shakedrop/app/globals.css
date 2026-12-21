@@ -76,3 +76,13 @@ h1{filter:drop-shadow(0 0 14px #527bff99)}
 @keyframes beam{from{transform:scaleX(0)}60%{opacity:1}to{opacity:0;transform:scaleX(1)}}
 @keyframes leave{to{opacity:0;transform:scale(1.08);filter:blur(10px)}}
 @media(prefers-reduced-motion:reduce){.intro,.intro *,.intro::before,.logo{animation:none!important}.intro::before{display:none}}
+.debug{position:fixed;left:8px;bottom:8px;z-index:60;margin:0;font:11px monospace;color:#65e6a4;white-space:pre-wrap;pointer-events:none}.debug:empty{display:none}
+.stack.held{animation:lift .35s cubic-bezier(.2,1.4,.4,1) both}
+.stack.held::before{content:"";position:absolute;inset:-14px;border-radius:2rem;background:conic-gradient(#42e8ff,#0000,#9666ff,#0000,#ec79d9,#0000,#42e8ff);filter:blur(10px);z-index:-1;animation:whirl 1.4s linear infinite}
+@keyframes lift{to{transform:perspective(700px) rotateY(-14deg) rotateX(8deg) scale(1.12)}}
+@keyframes whirl{to{rotate:360deg}}
+.well.waiting{border:2px solid #42e8ff88;box-shadow:0 0 60px #527bff,inset 0 0 60px #9666ff;animation:whirl 3s linear infinite;background:conic-gradient(#0000,#42e8ff66,#0000 40%,#9666ff88,#0000 75%)}
+.well.receiving{animation:burst .9s ease-out}
+@keyframes burst{from{box-shadow:0 0 0 0 #42e8ff;transform:scale(.3)}to{box-shadow:0 0 0 60vmax #42e8ff00}}
+.emerge{animation:land 1s cubic-bezier(.2,.9,.25,1.1) both}
+@media(prefers-reduced-motion:reduce){.stack.held,.stack.held::before,.well,.emerge{animation:none}}
