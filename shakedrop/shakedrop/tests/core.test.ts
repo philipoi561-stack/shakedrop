@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import http from "node:http";
 import WebSocket from "ws";
 import { createSender, createReceiver } from "../lib/transfer";
-import { createShakeDetector } from "../lib/shake";
+import { createFlickDetector } from "../lib/shake";
 import { attachSignalling } from "../signalling.mjs";
 
 function run(corrupt = false, reject = false) {
@@ -39,12 +39,14 @@ test("multiple files arrive intact", async () => {
 test("corruption is caught", async () => assert.match((await run(true)).result, /integrity/));
 test("receiver can decline", async () => assert.match((await run(false, true)).result, /declined/));
 
-test("one quick shake fires once; a jolt or walking does not", () => {
-  const d = createShakeDetector();
-  assert.equal(d(30, 0, 0, 0), false);
-  for (let i = 1; i < 30; i++) assert.equal(d(i % 2 ? 5 : -5, 0, 0, i * 250), false);
-  const s = createShakeDetector();
-  assert.equal([0, 1, 2, 3].filter((i) => s(i % 2 ? -20 : 20, 0, 0, i * 100)).length, 1);
+test("one flick fires; walking, a slow lift and a bare twist do not", () => {
+  const d = createFlickDetector();
+  for (let t = 0; t < 3000; t += 16) assert.equal(d(60 + 25 * Math.sin(t / 80), 4, t), false);
+  for (let i = 0; i < 60; i++) assert.equal(d(Math.min(260, i * 6), 4, 4000 + i * 16), false);
+  d(20, 0, 6000);
+  assert.equal(d(320, 1, 6050), false);
+  assert.equal(d(320, 6, 6100), true);
+  assert.equal(d(320, 6, 6150), false);
 });
 
 test("a paired phone can rejoin; unknown codes cannot", async () => {

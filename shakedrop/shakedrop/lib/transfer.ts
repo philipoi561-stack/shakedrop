@@ -3,11 +3,12 @@ import { bytesToHex } from "@noble/hashes/utils";
 
 export const CHUNK = 16 * 1024;
 const HIGH = 1024 * 1024, WINDOW = 8 * HIGH;
-export type Sink = { write(b: ArrayBuffer): Promise<void>; close(): Promise<void>; abort(): Promise<void> };
+export type Sink = { write(b: ArrayBuffer): Promise<void>; close(): Promise<string | void>; abort(): Promise<void> };
 export type Meta = { name: string; size: number; type: string };
 export type Events = {
   offer?: (files: Meta[]) => void;
   progress?: (done: number, total: number) => void;
+  file?: (meta: Meta, url?: string) => void;
   done: () => void;
   fail: (reason: string) => void;
 };
@@ -91,7 +92,8 @@ export function createReceiver(send: (json: string) => void, open: (meta: Meta) 
     } else if (m.type === "FILE_COMPLETE" && accepted && f) {
       if (got !== f.size || bytesToHex(hash.digest()) !== m.hash) return fail(`${f.name} failed its integrity check.`);
       sink ??= await open(f);
-      await sink.close();
+      const url = (await sink.close()) || undefined;
+      on.file?.(f, url);
       sink = null; got = 0; hash = sha256.create();
       if (++index === files.length) { over = true; post({ type: "TRANSFER_DONE" }); on.done(); }
     } else if (m.type === "FILE_CANCEL") fail("The phone cancelled the transfer.", false);

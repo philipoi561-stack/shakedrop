@@ -10,3 +10,23 @@ button,.pick{font:inherit;font-weight:600;border:0;border-radius:99px;padding:.8
 .pick input{position:absolute;opacity:0;width:1px}.pick:focus-within{outline:2px solid #42e8ff}
 .row{display:flex;gap:1rem}ul{list-style:none;margin:0;padding:0;color:#9aa3b5;overflow-wrap:anywhere}
 .qr{width:13rem;border-radius:1.5rem}
+.status{color:#9aa3b5;font-size:.85rem}.status::before{content:"";display:inline-block;width:.5rem;height:.5rem;border-radius:9px;background:#9aa3b5;margin-right:.5rem}.status.on::before{background:#65e6a4}
+.stage{position:relative;display:grid;place-items:center;perspective:900px}.stage>*{grid-area:1/1}
+.card{width:11rem;background:#1a1f2e;border-radius:1.4rem;padding:.6rem;box-shadow:0 24px 60px #000a;display:grid;gap:.5rem}
+.card img,.card b{width:100%;aspect-ratio:4/5;object-fit:cover;border-radius:1rem;display:grid;place-items:center;background:linear-gradient(160deg,#527bff55,#9666ff33);font-size:1.6rem;pointer-events:none}
+.card span{font-size:.8rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.stack{position:relative;display:grid;touch-action:none;animation:float 4s ease-in-out infinite;user-select:none}
+.stack .card{grid-area:1/1}.stack .card:nth-child(2){rotate:-6deg;z-index:-1}.stack .card:nth-child(3){rotate:6deg;z-index:-2}
+.stack::after{content:"";position:absolute;left:25%;right:25%;top:80%;height:0;background:linear-gradient(#42e8ff,#9666ff00);filter:blur(18px);border-radius:50%}
+.stack.throw{animation:throw .75s cubic-bezier(.5,-.15,.8,.4) forwards}.stack.throw::after{height:90%;transition:height .5s}
+.stack.throw::after{animation:trail .75s forwards}
+.incoming{transition:.3s}.landed{display:flex;flex-wrap:wrap;justify-content:center;gap:.8rem}
+.landed .card{width:8rem;position:relative;overflow:hidden;animation:land .9s cubic-bezier(.2,.9,.25,1.08) both}
+.landed .card:nth-child(2){animation-delay:.12s}.landed .card:nth-child(3){animation-delay:.24s}
+.landed .card::after{content:"";position:absolute;inset:0;background:linear-gradient(110deg,#0000 35%,#ffffff55,#0000 65%);translate:-100%;animation:sweep 1s .5s}
+@keyframes float{50%{translate:0 -8px}}
+@keyframes throw{12%{transform:translateY(12px) translateZ(60px) rotateX(-8deg)}60%{opacity:1;filter:blur(2px)}to{transform:translateY(-90vh) translateZ(-500px) rotateX(55deg) rotate(8deg);filter:blur(7px);opacity:0}}
+@keyframes trail{40%{height:90%}to{height:150%}}
+@keyframes land{from{opacity:0;filter:blur(16px);transform:translateY(-70px) scale(1.35)}}
+@keyframes sweep{to{translate:100%}}
+@media(prefers-reduced-motion:reduce){.stack,.landed .card,.landed .card::after{animation:none}.stack.throw{animation:throw .01s forwards}}
