@@ -66,3 +66,23 @@ test("a paired phone can rejoin; unknown codes cannot", async () => {
   assert.equal((await ask({ type: "join", token })).type, "joined");
   wss.clients.forEach((c) => c.terminate()); server.close();
 });
+
+test("a returning laptop tells the waiting phone to retry", async () => {
+  const server = http.createServer();
+  const { wss } = attachSignalling(server);
+  await new Promise<void>((r) => server.listen(0, r));
+  const seen: string[] = [];
+  const open = async (m: object) => {
+    const ws = new WebSocket(`ws://localhost:${(server.address() as { port: number }).port}/ws`);
+    ws.on("message", (d) => seen.push(JSON.parse(String(d)).type));
+    await new Promise((r) => ws.once("open", r));
+    ws.send(JSON.stringify(m));
+    await new Promise((r) => setTimeout(r, 50));
+  };
+  const token = "a".repeat(22);
+  await open({ type: "create", token });
+  await open({ type: "join", token });
+  await open({ type: "create", token });
+  assert.ok(seen.includes("left"));
+  wss.clients.forEach((c) => c.terminate()); server.close();
+});

@@ -4,7 +4,7 @@ import { bytesToHex } from "@noble/hashes/utils";
 export const CHUNK = 16 * 1024;
 const HIGH = 1024 * 1024, WINDOW = 8 * HIGH;
 export type Sink = { write(b: ArrayBuffer): Promise<void>; close(): Promise<string | void>; abort(): Promise<void> };
-export type Meta = { name: string; size: number; type: string };
+export type Meta = { name: string; size: number; type: string; thumb?: string };
 export type Events = {
   offer?: (files: Meta[]) => void;
   progress?: (done: number, total: number) => void;
@@ -13,7 +13,7 @@ export type Events = {
   fail: (reason: string) => void;
 };
 
-export function createSender(ch: RTCDataChannel, files: File[], on: Events) {
+export function createSender(ch: RTCDataChannel, files: File[], on: Events, thumbs: (string | undefined)[] = []) {
   const total = files.reduce((n, f) => n + f.size, 0);
   let over = false, started = false, sent = 0, seen = 0, wake = () => {};
   const fail = (r: string) => { if (!over) { over = true; wake(); on.fail(r); } };
@@ -42,7 +42,7 @@ export function createSender(ch: RTCDataChannel, files: File[], on: Events) {
   }
   return {
     start() {
-      send({ type: "FILE_OFFER", files: files.map(({ name, size, type }) => ({ name, size, type })) });
+      send({ type: "FILE_OFFER", files: files.map(({ name, size, type }, i) => ({ name, size, type, thumb: i < 16 ? thumbs[i] : undefined })) });
     },
     handle(data: unknown) {
       if (typeof data !== "string" || over) return;

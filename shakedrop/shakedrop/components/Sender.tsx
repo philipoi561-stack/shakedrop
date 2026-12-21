@@ -4,7 +4,8 @@ import Orb, { type Mood } from "./Orb";
 import { connect } from "@/lib/peer";
 import { createSender } from "@/lib/transfer";
 import { watchFlick } from "@/lib/shake";
-import Card from "./Card";
+import Card, { thumbnail } from "./Card";
+import { onWake } from "@/lib/wake";
 import { play, unlock, whoosh } from "@/lib/sound";
 
 export default function Sender({ token }: { token: string }) {
@@ -15,7 +16,7 @@ export default function Sender({ token }: { token: string }) {
   const [note, setNote] = useState("Finding your laptop.");
   const [pct, setPct] = useState(0);
   const [flying, setFlying] = useState<File[] | null>(null);
-  const touch = useRef(0);
+  const touch = useRef([0, 0]), thumbs = useRef(new WeakMap<File, string>());
   const dc = useRef<RTCDataChannel | null>(null), tx = useRef<ReturnType<typeof createSender> | null>(null);
   const stop = useRef<(() => void) | null>(null), send = useRef(() => {});
 
@@ -31,6 +32,7 @@ export default function Sender({ token }: { token: string }) {
     return () => { clearTimeout(retry); close(); };
   }, [token, run]);
   useEffect(() => () => stop.current?.(), []);
+  useEffect(() => onWake(() => { if (!tx.current) { dc.current = null; setLinked(false); setMood("search"); setNote("Reconnecting to your laptop."); setRun((n) => n + 1); } }), []);
 
   send.current = () => {
     if (!dc.current || !files.length || tx.current) return;
@@ -44,7 +46,7 @@ export default function Sender({ token }: { token: string }) {
       },
       done: () => { tx.current = null; setMood("done"); setNote("And just like that, it’s there."); setFiles([]); play("done"); navigator.vibrate?.(120); },
       fail: (r) => { tx.current = null; setMood("found"); setNote(r); play("error"); },
-    });
+    }, files.map((f) => thumbs.current.get(f)));
     tx.current.start();
   };
   const arm = async () => { unlock(); stop.current ??= await watchFlick(() => send.current()); };
@@ -58,14 +60,22 @@ export default function Sender({ token }: { token: string }) {
         <Orb mood={mood} progress={pct} />
         {shown.length > 0 && <div className={flying ? "stack throw" : "stack"}
           onAnimationEnd={(e) => e.animationName === "throw" && setFlying(null)}
-          onPointerDown={(e) => { touch.current = e.clientY; e.currentTarget.setPointerCapture(e.pointerId); }}
-          onPointerUp={(e) => { if (touch.current - e.clientY > 70) { unlock(); send.current(); } }}>
-          {shown.slice(0, 3).map((f, i) => <Card key={i} name={f.name} file={f} />)}
+          onPointerDown={(e) => { touch.current = [e.clientX, e.clientY]; e.currentTarget.setPointerCapture(e.pointerId); }}
+          onPointerMove={(e) => { if (e.buttons && !busy) e.currentTarget.style.transform = `translate(${e.clientX - touch.current[0]}px, ${Math.min(0, e.clientY - touch.current[1])}px)`; }}
+          onPointerCancel={(e) => { e.currentTarget.style.transform = ""; }}
+          onPointerUp={(e) => {
+            const x = e.clientX - touch.current[0], y = e.clientY - touch.current[1];
+            e.currentTarget.style.transform = "";
+            if (busy) return;
+            if (x > 80 && x > Math.abs(y)) setFiles((l) => l.slice(1));
+            else if (-y > 70) { unlock(); send.current(); }
+          }}>
+          {shown.slice(0, 3).map((f, i) => <Card key={i} file={f} />)}
         </div>}
       </div>
-      <p role="status">{linked && files.length > 0 && !busy && mood !== "done" ? "Flick or swipe up to send" : note}</p>
-      {!busy && <label className="pick" onClick={arm}>{files.length ? `${files.length} selected, change` : "Choose files"}
-        <input type="file" multiple onChange={(e) => { setFiles(Array.from(e.target.files ?? [])); setMood(linked ? "found" : "search"); e.target.value = ""; }} />
+      <p role="status">{linked && files.length > 0 && !busy && mood !== "done" ? "Flick or swipe up to send. Swipe right to remove." : note}</p>
+      {!busy && <label className="pick" onClick={arm}>{files.length ? `Add more (${files.length} selected)` : "Choose files"}
+        <input type="file" multiple onChange={(e) => { const added = Array.from(e.target.files ?? []); added.forEach((f) => thumbnail(f).then((t) => t && thumbs.current.set(f, t))); setFiles((l) => [...l, ...added]); setMood(linked ? "found" : "search"); e.target.value = ""; }} />
       </label>}
       {busy && <button className="link" onClick={() => tx.current?.cancel()}>Cancel</button>}
       <div className="row">

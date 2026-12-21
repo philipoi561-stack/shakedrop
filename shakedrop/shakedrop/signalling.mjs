@@ -14,13 +14,16 @@ export function attachSignalling(server, fallback) {
     const send = (to, m) => to?.readyState === 1 && to.send(JSON.stringify(m));
     ws.on("error", () => ws.close());
     ws.on("message", (raw) => {
+      if (String(raw) === '{"type":"ping"}') return;
       if (++count > 300) return ws.close();
       let m;
       try { m = JSON.parse(raw); } catch { return ws.close(); }
       if (m?.type === "create" && !role) {
         role = "receiver";
         token = /^[\w-]{22}$/.test(m.token) ? m.token : randomBytes(16).toString("base64url");
-        rooms.get(token)?.receiver.close();
+        const old = rooms.get(token);
+        send(old?.sender, { type: "left" }); // or the phone waits forever
+        old?.receiver.close();
         rooms.set(token, { receiver: ws });
         send(ws, { type: "created", token });
       } else if (m?.type === "join" && !role) {
