@@ -1,0 +1,26 @@
+:root{color-scheme:dark;--bg:#080A10;--card:#111521;--text:#fff;--dim:#9AA3B5;--blue:#527BFF;--cyan:#42E8FF;--violet:#9666FF;--pink:#EC79D9;--ok:#65E6A4}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 Inter,system-ui,sans-serif}
+main{max-width:26rem;margin:auto;padding:2rem 1.25rem;display:flex;flex-direction:column;align-items:center;gap:1rem;text-align:center}
+h1{margin:0;font-size:2rem;letter-spacing:-.03em}p{margin:0}.tag,small{color:var(--dim)}
+.orb{position:relative;width:13rem;height:13rem;margin:1rem;display:grid;place-items:center;animation:breathe 4s ease-in-out infinite;transition:.4s}
+.orb i{position:absolute;inset:0;border-radius:44% 56% 52% 48%;background:conic-gradient(var(--blue),var(--cyan),var(--violet),var(--pink),var(--blue));filter:blur(14px);mix-blend-mode:screen;opacity:.7;animation:spin 9s linear infinite}
+.orb i:nth-child(2){inset:12%;animation-duration:6s;animation-direction:reverse}
+.orb i:nth-child(3){inset:26%;animation-duration:4s}
+.orb b{position:relative;font-size:2.5rem}
+.search i{animation-duration:3s}.found{filter:brightness(1.25)}
+.shake{animation:jolt .25s linear infinite}
+.send::after{content:"";position:absolute;inset:-12px;border-radius:50%;background:conic-gradient(var(--cyan) var(--p),#ffffff18 0);mask:radial-gradient(farthest-side,#0000 calc(100% - 5px),#000 0)}
+.done{animation:bloom .8s ease-out;filter:drop-shadow(0 0 30px var(--ok))}
+button,.pick,select{font:inherit;border:0;border-radius:99px;padding:.75rem 1.4rem;background:var(--blue);color:#fff;cursor:pointer}
+.quiet,select{background:var(--card);border:1px solid #ffffff20}button:disabled{opacity:.4}
+.pick input{position:absolute;opacity:0;width:1px}.pick:focus-within{outline:2px solid var(--cyan)}
+.row{display:flex;gap:.75rem;align-items:center}
+ul{list-style:none;padding:0;margin:0;width:100%}
+li{display:flex;gap:.75rem;align-items:center;padding:.6rem 0;border-bottom:1px solid #ffffff14}
+li span{flex:1;text-align:left;overflow-wrap:anywhere}a{color:var(--cyan)}
+.qr{width:14rem;border-radius:1rem}
+@keyframes spin{to{rotate:360deg}}@keyframes breathe{50%{scale:1.06}}
+@keyframes jolt{25%{transform:translateX(-10px) scale(1.1,.9)}75%{transform:translateX(10px) scale(.9,1.1)}}
+@keyframes bloom{50%{scale:1.35}}
+@media(prefers-reduced-motion:reduce){.orb,.orb i{animation:none!important}}
